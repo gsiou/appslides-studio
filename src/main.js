@@ -602,6 +602,30 @@
     commitProjectChange();setStatus("Screenshot loaded");toast("Screenshot replaced");
   }
 
+  // Appends one slide per image, each a copy of the last slide with the new screenshot.
+  async function addSlidesFromScreenshots(files){
+    const images = files.filter(isImageFile);
+    if (!images.length) return;
+
+    setStatus("Loading screenshot…");
+    for (const file of images) {
+      const lastSlide = project.slides[project.slides.length - 1];
+      const slide = deepClone(lastSlide);
+      slide.screenshotData = await readAsDataURL(file);
+      project.slides.push(slide);
+    }
+    project.active = project.slides.length - 1;
+
+    syncControls();
+    persistProject();
+    setStatus("Screenshot loaded");
+    toast(images.length > 1 ? `${images.length} slides added` : "Slide added from screenshot");
+  }
+
+  function isImageFile(file){
+    return Boolean(file) && file.type.startsWith("image/");
+  }
+
   async function setLogoFile(file){
     if(!file||!file.type.startsWith("image/"))return;
     current().logoData=await readAsDataURL(file);
@@ -826,13 +850,74 @@
     if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();exportCurrent()}
   });
 
-  const dz=$("#dropZone"),dh=$("#dropHint");
-  ["dragenter","dragover"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dh.classList.add("show")}));
-  ["dragleave","drop"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dh.classList.remove("show")}));
-  dz.addEventListener("drop",e=>{
-    const file=[...e.dataTransfer.files].find(f=>f.type.startsWith("image/"));
-    if(file)setScreenshotFile(file);
+  // ── Drop zones ──────────────────────────────────────────────────────────
+  // While files are dragged over the window, every zone shows an idle
+  // "you can drop here" state (body.dragging-files); the hovered zone is highlighted.
+
+  // Stage: replaces the current slide's screenshot.
+  const stageZone = $("#dropZone");
+  const stageHint = $("#dropHint");
+  bindDropZone(stageZone, {
+    setActive: active => stageHint.classList.toggle("show", active),
+    onDrop: files => {
+      const image = files.find(isImageFile);
+      if (image) setScreenshotFile(image);
+    },
   });
+
+  // Slide tabs: appends new slides cloned from the last one.
+  const tabsZone = $("#slides");
+  bindDropZone(tabsZone, {
+    setActive: active => tabsZone.classList.toggle("drop-target", active),
+    onDrop: addSlidesFromScreenshots,
+  });
+
+  const isInDropZone = el => stageZone.contains(el) || tabsZone.contains(el);
+  const isFileDrag = e => [...(e.dataTransfer?.types || [])].includes("Files");
+  const setDraggingFiles = dragging => document.body.classList.toggle("dragging-files", dragging);
+
+  window.addEventListener("dragenter", e => {
+    if (isFileDrag(e)) setDraggingFiles(true);
+  });
+  window.addEventListener("dragover", e => {
+    if (!isFileDrag(e)) return;
+    setDraggingFiles(true);
+    // Outside the zones, refuse the drop instead of letting the browser open the file.
+    if (!isInDropZone(e.target)) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "none";
+    }
+  });
+  window.addEventListener("dragleave", e => {
+    // A null relatedTarget means the drag left the window or was cancelled.
+    if (!e.relatedTarget) setDraggingFiles(false);
+  });
+  window.addEventListener("drop", e => {
+    setDraggingFiles(false);
+    if (!isInDropZone(e.target)) e.preventDefault();
+  });
+
+  function bindDropZone(zone, { setActive, onDrop }){
+    zone.addEventListener("dragenter", e => {
+      e.preventDefault();
+      setActive(true);
+    });
+    zone.addEventListener("dragover", e => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      setActive(true);
+    });
+    zone.addEventListener("dragleave", e => {
+      // Moving onto a child keeps the zone active. A cancelled drag (Esc, leaving
+      // the window) has a null relatedTarget, which is not contained, so it clears.
+      if (!zone.contains(e.relatedTarget)) setActive(false);
+    });
+    zone.addEventListener("drop", e => {
+      e.preventDefault();
+      setActive(false);
+      onDrop([...e.dataTransfer.files]);
+    });
+  }
 
   syncControls();
   setTimeout(()=>{resizePreview();queueRender()},50);

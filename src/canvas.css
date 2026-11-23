@@ -54,8 +54,21 @@
     z-index: 4
   }
 
+  /* Idle: a file drag is in progress somewhere in the window. */
+  body.dragging-files .drop-hint {
+    display: grid;
+    background: #f7fbfa99;
+    border-color: #2aa6a380;
+    color: #17313a99
+  }
+
+  /* Active: the drag is over the stage. */
+  body.dragging-files .drop-hint.show,
   .drop-hint.show {
-    display: grid
+    display: grid;
+    background: #f7fbfae8;
+    border-color: #2aa6a3;
+    color: #17313a
   }
 
   @media(max-width:760px) {

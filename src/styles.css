@@ -265,11 +265,42 @@
   }
 
   .slides {
+    flex: 1 1 auto;
     display: flex;
     gap: 8px;
     overflow-x: auto;
     min-width: 0;
-    padding-bottom: 2px
+    padding-bottom: 2px;
+    border-radius: 3px;
+    outline: 2px dashed transparent;
+    outline-offset: 2px;
+    transition: outline-color .12s, background-color .12s
+  }
+
+  /* Idle: a file drag is in progress somewhere in the window. */
+  body.dragging-files .slides {
+    outline-color: #2aa6a380
+  }
+
+  body.dragging-files .slides::after {
+    content: "Drop here to add as new slide";
+    flex: 0 0 auto;
+    align-self: center;
+    padding: 0 10px;
+    color: #17313a99;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap
+  }
+
+  /* Active: the drag is over the tabs. */
+  body.dragging-files .slides.drop-target {
+    outline-color: #2aa6a3;
+    background: #eaf8f6
+  }
+
+  body.dragging-files .slides.drop-target::after {
+    color: #17313a
   }
 
   .slide-chip {
